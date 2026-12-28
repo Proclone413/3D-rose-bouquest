@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Dot-Matrix Rose Bouquet</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #f3e8ee;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Full-focus 9:16 centered stage */
+    #app-frame {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: calc(100vh * 9 / 16);
+      max-height: 100vh;
+      background-color: #000000;
+      overflow: hidden;
+    }
+
+    @media (min-aspect-ratio: 9/16) {
+      #app-frame {
+        height: 100vh;
+        width: calc(100vh * 9 / 16);
+        border-left: 1px solid rgba(255, 255, 255, 0.05);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+      }
+    }
+
+    #bouquet-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Poetic overlay texts */
+    #opening-text {
+      position: absolute;
+      top: 9%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      text-align: center;
+      font-size: clamp(13px, 2.2vh, 17px);
+      font-weight: 400;
+      letter-spacing: 0.03em;
+      color: rgba(255, 232, 240, 0.95);
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+      z-index: 8;
+    }
+
+    #closing-text {
+      position: absolute;
+      bottom: 8.5%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      text-align: center;
+      font-size: clamp(13px, 2.2vh, 17px);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      color: rgba(255, 236, 243, 0.96);
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+      z-index: 8;
+    }
+
+    /* Discreet top-right settings toggle */
+    #settings-toggle {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: rgba(24, 18, 22, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 235, 242, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+      z-index: 30;
+    }
+
+    #settings-toggle:hover {
+      background: rgba(48, 28, 38, 0.85);
+      color: #ffffff;
+      border-color: rgba(255, 120, 170, 0.55);
+    }
+
+    #control-drawer {
+      position: absolute;
+      top: 56px;
+      right: 14px;
+      width: min(260px, calc(100% - 28px));
+      background: rgba(14, 10, 14, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 14px;
+      z-index: 30;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: none;
+    }
+
+    #control-drawer.open {
+      display: block;
+    }
+
+    .ctrl-label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(220, 200, 212, 0.65);
+      margin-bottom: 5px;
+    }
+
+    .ctrl-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+      margin-bottom: 10px;
+    }
+
+    .ctrl-input:focus {
+      border-color: rgba(255, 110, 165, 0.7);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .theme-btn {
+      flex: 1;
+      padding: 6px 0;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.78);
+      cursor: pointer;
+    }
+
+    .theme-btn.active {
+      background: rgba(255, 95, 150, 0.28);
+      border-color: rgba(255, 120, 170, 0.8);
+      color: #ffffff;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 8px 0;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+  </style>
+</head>
+<body>
+  <div id="app-frame">
+    <canvas id="bouquet-canvas"></canvas>
+
+    <div id="opening-text">Real flowers die. These don't.</div>
+    <div id="closing-text">Yours, forever.</div>
+
+    <button id="settings-toggle" title="Controls" aria-label="Controls">⚙</button>
+
+    <div id="control-drawer">
+      <div class="ctrl-label">Accent Theme</div>
+      <div class="btn-row">
+        <button class="theme-btn active" data-theme="pink">Pink</button>
+        <button class="theme-btn" data-theme="red">Red</button>
+        <button class="theme-btn" data-theme="white">White</button>
+      </div>
+
+      <label class="ctrl-label" for="input-opening">Opening Text</label>
+      <input id="input-opening" class="ctrl-input" type="text" value="Real flowers die. These don't." />
+
+      <label class="ctrl-label" for="input-closing">Closing Text</label>
+      <input id="input-closing" class="ctrl-input" type="text" value="Yours, forever." />
+
+      <label class="ctrl-label" for="input-tag">Gift Tag</label>
+      <input id="input-tag" class="ctrl-input" type="text" value="for you" />
+
+      <div class="btn-row" style="margin-bottom:0;">
+        <button id="btn-pause" class="action-btn">Pause</button>
+        <button id="btn-replay" class="action-btn">Replay</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. CONFIG & COLOR PALETTES
+      // ============================================================
+      const DURATION = 15.0; // 15s seamless loop
+      const CHARS = "abcdefghijklmnopqrstuvwxyz0123456789@#$%*+=-:.";
+      const CHAR_COUNT = CHARS.length;
+
+      // Role indices (0..10)
+      const R_SHADOW = 0;
+      const R_CORE   = 1;
+      const R_MID    = 2;
+      const R_OUTER  = 3;
+      const R_RIM    = 4;
+      const R_STEM_D = 5;
+      const R_STEM_L = 6;
+      const R_WRAP_D = 7;
+      const R_WRAP_L = 8;
+      const R_RIB_D  = 9;
+      const R_RIB_L  = 10;
+      const ROLE_COUNT = 11;
+
+      const THEMES = {
+        pink: {
+          colors: [
+            '#7c1244', '#e42676', '#f470a8', '#ffc2da', '#ffe0ec',
+            '#224e34', '#60986e', '#767076', '#dad4d6', '#968e8e', '#f0eae6'
+          ],
+          aura: 'rgba(220, 45, 120, 0.20)',
+          petalHex: '#ec3880',
+          petalHi: '#ffdceb',
+          heart: '#ff6ea8'
+        },
+        red: {
+          colors: [
+            '#4e0818', '#c6122a', '#e83648', '#fc8a96', '#ffced4',
+            '#224e34', '#60986e', '#767076', '#dad4d6', '#968e8e', '#f0eae6'
+          ],
+          aura: 'rgba(205, 24, 48, 0.22)',
+          petalHex: '#d71c34',
+          petalHi: '#ffd6dc',
+          heart: '#ff4d63'
+        },
+        white: {
+          colors: [
+            '#76707e', '#cecad6', '#ece8f2', '#fcfaff', '#ffffff',
+            '#224e34', '#60986e', '#767076', '#dad4d6', '#968e8e', '#f0eae6'
+          ],
+          aura: 'rgba(220, 218, 240, 0.14)',
+          petalHex: '#ebe6f2',
+          petalHi: '#ffffff',
+          heart: '#f4f0ff'
+        }
+      };
+
+      const state = {
+        theme: 'pink',
+        openingText: "Real flowers die. These don't.",
+        closingText: 'Yours, forever.',
+        tagText: 'for you',
+        paused: false,
+        elapsed: 0,
+        lastTs: performance.now()
+      };
+
+      // ============================================================
+      // 2. PRE-RENDERED OFFSCREEN CHARACTER SPRITE ATLAS (ZERO fillText IN LOOP)
+      // ============================================================
+      // Atlas layout: rows = ROLE_COUNT (11), cols = CHAR_COUNT (46)
+      const CELL = 20;
+      const atlas = document.createElement('canvas');
+      atlas.width = CHAR_COUNT * CELL;
+      atlas.height = ROLE_COUNT * CELL;
+      const actx = atlas.getContext('2d');
+
+      function buildAtlas(themeName) {
+        const pal = THEMES[themeName].colors;
+        actx.clearRect(0, 0, atlas.width, atlas.height);
+        actx.font = 'bold 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+        actx.textAlign = 'center';
+        actx.textBaseline = 'middle';
+        for (let r = 0; r < ROLE_COUNT; r++) {
+          actx.fillStyle = pal[r];
+          const cy = r * CELL + CELL * 0.52;
+          for (let c = 0; c < CHAR_COUNT; c++) {
+            actx.fillText(CHARS[c], c * CELL + CELL * 0.5, cy);
+          }
+        }
+      }
+
+      // Pre-rendered radial aura glow canvas
+      const auraCanvas = document.createElement('canvas');
+      auraCanvas.width = 256;
+      auraCanvas.height = 256;
+      const auraCtx = auraCanvas.getContext('2d');
+
+      function buildAura(themeName) {
+        auraCtx.clearRect(0, 0, 256, 256);
+        const g = auraCtx.createRadialGradient(128, 128, 4, 128, 128, 128);
+        g.addColorStop(0, THEMES[themeName].aura);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        auraCtx.fillStyle = g;
+        auraCtx.fillRect(0, 0, 256, 256);
+      }
+
+      buildAtlas(state.theme);
+      buildAura(state.theme);
+
+      // ============================================================
+      // 3. DOM & CONTROLS
+      // ============================================================
+      const appFrame = document.getElementById('app-frame');
+      const canvas = document.getElementById('bouquet-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const openingEl = document.getElementById('opening-text');
+      const closingEl = document.getElementById('closing-text');
+      const settingsToggle = document.getElementById('settings-toggle');
+      const controlDrawer = document.getElementById('control-drawer');
+      const inputOpening = document.getElementById('input-opening');
+      const inputClosing = document.getElementById('input-closing');
+      const inputTag = document.getElementById('input-tag');
+      const btnPause = document.getElementById('btn-pause');
+      const btnReplay = document.getElementById('btn-replay');
+      const themeBtns = document.querySelectorAll('.theme-btn');
+
+      function updateClosingHtml() {
+        closingEl.textContent = '';
+        closingEl.appendChild(document.createTextNode(state.closingText + ' '));
+        const heart = document.createElement('span');
+        heart.style.color = THEMES[state.theme].heart;
+        heart.textContent = '♥';
+        closingEl.appendChild(heart);
+      }
+      updateClosingHtml();
+
+      settingsToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        controlDrawer.classList.toggle('open');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!controlDrawer.contains(e.target) && e.target !== settingsToggle) {
+          controlDrawer.classList.remove('open');
+        }
+      });
+
+      themeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          themeBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.theme = btn.dataset.theme;
+          buildAtlas(state.theme);
+          buildAura(state.theme);
+          updateClosingHtml();
+        });
+      });
+
+      inputOpening.addEventListener('input', (e) => {
+        state.openingText = e.target.value;
+        openingEl.textContent = state.openingText;
+      });
+
+      inputClosing.addEventListener('input', (e) => {
+        state.closingText = e.target.value;
+        updateClosingHtml();
+      });
+
+      inputTag.addEventListener('input', (e) => {
+        state.tagText = e.target.value || 'for you';
+      });
+
+      btnPause.addEventListener('click', () => {
+        state.paused = !state.paused;
+        btnPause.textContent = state.paused ? 'Play' : 'Pause';
+      });
+
+      btnReplay.addEventListener('click', () => {
+        state.elapsed = 0;
+        state.paused = false;
+        btnPause.textContent = 'Pause';
+      });
+
+      // ============================================================
+      // 4. PROCEDURAL 3D BOUQUET (BALANCED ~2,300 POINTS IN TYPED ARRAYS)
+      // ============================================================
+      function seededRand(seed) {
+        let s = seed % 2147483647;
+        if (s <= 0) s += 2147483646;
+        return () => {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
+      const rng = seededRand(20261228);
+
+      const rawPts = [];
+      const addPt = (isRose, delay, cx, cy, cz, x, y, z, role, sizeScale) => {
+        rawPts.push({
+          isRose, delay, cx, cy, cz, x, y, z, role,
+          chIdx: Math.floor(rng() * CHAR_COUNT),
+          sizeScale
+        });
+      };
+
+      const ROSES = [
+        { x:    0, y: -112, z:  16, scale: 1.22, tiltX:  0.18, tiltZ:  0.00, delay: 0.00 },
+        { x:  -66, y: -124, z: -12, scale: 0.98, tiltX:  0.22, tiltZ: -0.32, delay: 0.14 },
+        { x:   66, y: -120, z: -10, scale: 0.98, tiltX:  0.22, tiltZ:  0.34, delay: 0.18 },
+        { x:    0, y: -160, z: -36, scale: 1.00, tiltX:  0.32, tiltZ:  0.02, delay: 0.24 },
+        { x: -104, y:  -96, z: -40, scale: 0.88, tiltX:  0.16, tiltZ: -0.58, delay: 0.30 },
+        { x:  104, y:  -94, z: -38, scale: 0.88, tiltX:  0.16, tiltZ:  0.56, delay: 0.34 },
+        { x:  -60, y: -174, z: -64, scale: 0.85, tiltX:  0.38, tiltZ: -0.28, delay: 0.40 },
+        { x:   60, y: -172, z: -62, scale: 0.85, tiltX:  0.38, tiltZ:  0.28, delay: 0.44 },
+        { x:  -34, y:  -74, z:  42, scale: 0.78, tiltX: -0.05, tiltZ: -0.18, delay: 0.22 }
+      ];
+
+      // 9 layered roses (~1,400 points)
+      const goldenAngle = 2.39996323;
+      for (let ri = 0; ri < ROSES.length; ri++) {
+        const r = ROSES[ri];
+        const totalLayers = ri === 0 ? 22 : 16;
+        for (let i = 0; i < totalLayers; i++) {
+          const frac = i / (totalLayers - 1);
+          const theta = i * goldenAngle + ri * 0.7;
+          const radius = (6 + 44 * Math.pow(frac, 0.82)) * r.scale;
+          const petalW = (11 + 19 * frac) * r.scale;
+          const petalH = (13 + 23 * frac) * r.scale;
+          const cupAngle = 0.22 + 0.95 * frac;
+          const ct = Math.cos(theta), st = Math.sin(theta);
+          const cxr = Math.cos(r.tiltX), sxr = Math.sin(r.tiltX);
+          const czr = Math.cos(r.tiltZ), szr = Math.sin(r.tiltZ);
+
+          const uSteps = 3;
+          const vSteps = 2;
+          for (let u = 0; u <= uSteps; u++) {
+            const un = (u / uSteps) * 2 - 1;
+            for (let v = 0; v <= vSteps; v++) {
+              const vn = v / vSteps;
+              const arch = (1 - un * un) * petalW * 0.35;
+              const curl = Math.pow(vn, 2.1) * (10 + 14 * frac) * r.scale;
+              const lx = un * petalW * (0.45 + 0.55 * Math.sin(vn * Math.PI * 0.85));
+              const ly = -vn * petalH * Math.cos(cupAngle * 0.65) - 6 * r.scale;
+              const lz = radius + arch * (1 - vn * 0.3) + curl * 0.65;
+
+              let px = lx * ct + lz * st;
+              let py = ly + (1 - frac) * 14 * r.scale;
+              let pz = -lx * st + lz * ct;
+
+              let ty = py * cxr - pz * sxr;
+              let tz = py * sxr + pz * cxr;
+              py = ty; pz = tz;
+
+              let tx = px * czr - py * szr;
+              ty = px * szr + py * czr;
+              px = tx; py = ty;
+
+              let role = R_MID;
+              if (frac < 0.25 || vn < 0.18) role = R_SHADOW;
+              else if (frac < 0.52) role = R_CORE;
+              else if (vn > 0.82 && frac > 0.42) role = R_RIM;
+              else if (frac > 0.72) role = R_OUTER;
+
+              addPt(
+                1, r.delay,
+                r.x + px * 0.42, r.y + py * 0.72 + 14 * r.scale, r.z + pz * 0.42,
+                r.x + px, r.y + py, r.z + pz,
+                role, role === R_RIM ? 1.15 : 1.0
+              );
+            }
+          }
+        }
+      }
+
+      // Stems & leaves (~380 points)
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 13) * Math.PI * 2;
+        const topX = Math.cos(a) * (44 + rng() * 54);
+        const topZ = Math.sin(a) * (24 + rng() * 28) - 10;
+        const topY = -86 + rng() * 24;
+        for (let s = 0; s <= 10; s++) {
+          const t = s / 10;
+          addPt(0, 0, 0, 0, 0,
+            topX * (1 - t) + topX * -0.14 * t,
+            topY * (1 - t) + 150 * t,
+            topZ * (1 - t) + topZ * -0.12 * t,
+            t < 0.5 ? R_STEM_L : R_STEM_D, 0.95
+          );
+        }
+      }
+
+      for (let l = 0; l < 14; l++) {
+        const a = (l / 14) * Math.PI * 2 + 0.15;
+        const baseR = 68 + rng() * 34;
+        const len = 46 + rng() * 26;
+        const dx = Math.cos(a), dz = Math.sin(a) * 0.65;
+        for (let u = 0; u <= 4; u++) {
+          const un = u / 4;
+          const w = Math.sin(un * Math.PI) * 18;
+          for (let v = -1; v <= 1; v++) {
+            addPt(0, 0, 0, 0, 0,
+              dx * (baseR + un * len) - dz * v * w,
+              -84 + un * 32 + Math.abs(v) * 6,
+              dz * (baseR + un * len) + dx * v * w - 8,
+              (un > 0.55 || Math.abs(v) > 0) ? R_STEM_L : R_STEM_D, 1.05
+            );
+          }
+        }
+      }
+
+      // Wrapping cone (~340 points)
+      const wrapRows = 16;
+      for (let r = 0; r < wrapRows; r++) {
+        const t = r / (wrapRows - 1);
+        let y, radius;
+        if (t < 0.58) {
+          const nt = t / 0.58;
+          y = -58 + nt * 124;
+          radius = 96 * (1 - nt) + 22 * nt;
+        } else {
+          const nt = (t - 0.58) / 0.42;
+          y = 66 + nt * 102;
+          radius = 22 + nt * 58;
+        }
+        const cols = Math.max(10, Math.floor(radius * 0.36));
+        for (let c = 0; c < cols; c++) {
+          const a = (c / cols) * Math.PI * 2;
+          const pleat = Math.sin(a * 7 + t * 2.5) * 4.5;
+          const px = Math.cos(a) * (radius + pleat);
+          const pz = Math.sin(a) * (radius * 0.68 + pleat * 0.6);
+          if (pz < -radius * 0.55 && rng() < 0.4) continue;
+          addPt(0, 0, 0, 0, 0, px, y, pz, Math.sin(a) > -0.05 ? R_WRAP_L : R_WRAP_D, 0.92);
+        }
+      }
+
+      // Ribbon bow (~180 points)
+      const bowY = 66, bowZ = 24;
+      for (let u = -2; u <= 2; u++) {
+        for (let v = -2; v <= 2; v++) {
+          addPt(0, 0, 0, 0, 0, u * 4, bowY + v * 3.5, bowZ + 7, v < 0 ? R_RIB_L : R_RIB_D, 0.95);
+        }
+      }
+      for (const side of [-1, 1]) {
+        for (let i = 0; i <= 18; i++) {
+          const t = (i / 18) * Math.PI * 2;
+          const lx = side * (26 + Math.cos(t) * 20);
+          const ly = bowY - 4 + Math.sin(t) * 14 - Math.cos(t) * 4;
+          const lz = bowZ + Math.sin(t) * 5;
+          addPt(0, 0, 0, 0, 0, lx, ly - 2, lz, R_RIB_L, 0.92);
+          addPt(0, 0, 0, 0, 0, lx, ly + 2, lz, R_RIB_D, 0.92);
+        }
+        for (let s = 0; s <= 14; s++) {
+          const t = s / 14;
+          const tx = side * (8 + t * 44 + Math.sin(t * 4.5) * 6);
+          const ty = bowY + 4 + t * 94;
+          const tz = bowZ + 2 + Math.sin(t * 3.1) * 8;
+          addPt(0, 0, 0, 0, 0, tx - 2.5, ty, tz, R_RIB_L, 0.92);
+          addPt(0, 0, 0, 0, 0, tx + 2.5, ty, tz, R_RIB_D, 0.92);
+        }
+      }
+
+      // Pack into Typed Arrays for blazing fast iteration
+      const N = rawPts.length;
+      const pIsRose = new Uint8Array(N);
+      const pDelay  = new Float32Array(N);
+      const pCx     = new Float32Array(N);
+      const pCy     = new Float32Array(N);
+      const pCz     = new Float32Array(N);
+      const pX      = new Float32Array(N);
+      const pY      = new Float32Array(N);
+      const pZ      = new Float32Array(N);
+      const pRole   = new Uint8Array(N);
+      const pCh     = new Uint8Array(N);
+      const pSize   = new Float32Array(N);
+
+      for (let i = 0; i < N; i++) {
+        const p = rawPts[i];
+        pIsRose[i] = p.isRose;
+        pDelay[i]  = p.delay;
+        pCx[i]     = p.cx;
+        pCy[i]     = p.cy;
+        pCz[i]     = p.cz;
+        pX[i]      = p.x;
+        pY[i]      = p.y;
+        pZ[i]      = p.z;
+        pRole[i]   = p.role;
+        pCh[i]     = p.chIdx;
+        pSize[i]   = p.sizeScale;
+      }
+
+      // Pre-allocated projection & sort buffers (zero GC per frame)
+      const projX  = new Float32Array(N);
+      const projY  = new Float32Array(N);
+      const projDZ = new Float32Array(N);
+      const projSZ = new Float32Array(N);
+      const sortIdx = new Int32Array(N);
+
+      // Floating petals (28 lightweight ellipses)
+      const PETAL_N = 28;
+      const petals = [];
+      for (let i = 0; i < PETAL_N; i++) {
+        petals.push({
+          x: (rng() - 0.5) * 360,
+          y: (rng() - 0.5) * 440 - 30,
+          z: (rng() - 0.5) * 240,
+          vy: 16 + rng() * 24,
+          rot: rng() * Math.PI * 2,
+          vRot: (rng() - 0.5) * 1.6,
+          size: 4.5 + rng() * 4.5,
+          phase: rng() * Math.PI * 2
+        });
+      }
+
+      // ============================================================
+      // 5. CANVAS SIZING (DPR CAPPED AT 1.5 FOR MOBILE 60 FPS)
+      // ============================================================
+      let vw = 400, vh = 700;
+      function resizeCanvas() {
+        const rect = appFrame.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        vw = rect.width;
+        vh = rect.height;
+        canvas.width = Math.max(1, Math.floor(vw * dpr));
+        canvas.height = Math.max(1, Math.floor(vh * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function smoothstep(e0, e1, x) {
+        const t = x <= e0 ? 0 : x >= e1 ? 1 : (x - e0) / (e1 - e0);
+        return t * t * (3 - 2 * t);
+      }
+
+      // ============================================================
+      // 6. ULTRA-FAST 60 FPS RENDER LOOP
+      // ============================================================
+      let lastOpenAlpha = -1;
+      let lastCloseAlpha = -1;
+
+      function renderFrame(ts) {
+        const dt = Math.min(0.05, (ts - state.lastTs) * 0.001);
+        state.lastTs = ts;
+
+        if (!state.paused) {
+          state.elapsed = (state.elapsed + dt) % DURATION;
+        }
+
+        const t = state.elapsed;
+        const theme = THEMES[state.theme];
+
+        // Update text opacity only when changed noticeably
+        const openAlpha = smoothstep(1.2, 2.5, t) * (1 - smoothstep(9.2, 10.6, t));
+        if (Math.abs(openAlpha - lastOpenAlpha) > 0.005) {
+          openingEl.style.opacity = openAlpha.toFixed(2);
+          lastOpenAlpha = openAlpha;
+        }
+        const closeAlpha = smoothstep(10.0, 11.4, t) * (1 - smoothstep(14.3, 15.0, t));
+        if (Math.abs(closeAlpha - lastCloseAlpha) > 0.005) {
+          closingEl.style.opacity = closeAlpha.toFixed(2);
+          lastCloseAlpha = closeAlpha;
+        }
+
+        // Pitch-black clear
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, vw, vh);
+
+        // Pre-rendered radial aura blit
+        const auraSize = Math.min(vw, vh) * (1.12 + 0.08 * Math.sin(t * 2.0));
+        ctx.drawImage(auraCanvas, vw * 0.5 - auraSize * 0.5, vh * 0.46 - auraSize * 0.5, auraSize, auraSize);
+
+        // Camera zoom-out from hero rose
+        const zoomOut = smoothstep(0.0, 2.4, t);
+        const camZ = 185 + zoomOut * 365;
+        const camTargetY = -112 + zoomOut * 112;
+        const focal = Math.min(vw, vh) * 1.18;
+
+        const swayY = Math.sin(t * 0.55) * 0.16;
+        const swayX = Math.sin(t * 0.40) * 0.06;
+        const cosY = Math.cos(swayY), sinY = Math.sin(swayY);
+        const cosX = Math.cos(swayX), sinX = Math.sin(swayX);
+
+        const globalBloom = smoothstep(0.4, 9.2, t);
+        const cxScreen = vw * 0.5;
+        const cyScreen = vh * 0.50;
+
+        // Project all points into pre-allocated typed arrays
+        let count = 0;
+        for (let i = 0; i < N; i++) {
+          let x = pX[i];
+          let y = pY[i];
+          let z = pZ[i];
+
+          if (pIsRose[i]) {
+            const d = pDelay[i] * 0.65;
+            const b = smoothstep(d, d + 0.55, globalBloom);
+            x = pCx[i] + (x - pCx[i]) * b;
+            y = pCy[i] + (y - pCy[i]) * b;
+            z = pCz[i] + (z - pCz[i]) * b;
+          }
+
+          y -= camTargetY;
+
+          const rx = x * cosY + z * sinY;
+          const rz1 = -x * sinY + z * cosY;
+          const ry = y * cosX - rz1 * sinX;
+          const rz = y * sinX + rz1 * cosX;
+
+          const dz = camZ - rz;
+          if (dz < 25) continue;
+
+          const sc = focal / dz;
+          const sx = cxScreen + rx * sc;
+          const sy = cyScreen + ry * sc;
+
+          if (sx < -16 || sx > vw + 16 || sy < -16 || sy > vh + 16) continue;
+
+          projX[i] = sx;
+          projY[i] = sy;
+          projDZ[i] = dz;
+          const sz = sc * 5.2 * pSize[i];
+          projSZ[i] = sz < 4.5 ? 4.5 : sz > 14 ? 14 : sz;
+          sortIdx[count++] = i;
+        }
+
+        // Fast in-place insertion-like partial sort using subarray view (zero allocation)
+        const view = sortIdx.subarray(0, count);
+        view.sort((a, b) => projDZ[b] - projDZ[a]);
+
+        // Blit characters from offscreen atlas (1 drawImage per point, ultra-fast on GPU)
+        for (let k = 0; k < count; k++) {
+          const i = view[k];
+          const sz = projSZ[i];
+          const half = sz * 0.5;
+          ctx.drawImage(
+            atlas,
+            pCh[i] * CELL, pRole[i] * CELL, CELL, CELL,
+            projX[i] - half, projY[i] - half, sz, sz
+          );
+        }
+
+        // Hanging "for you" gift tag
+        if (zoomOut > 0.35) {
+          const tagAlpha = smoothstep(0.4, 0.85, zoomOut);
+          const scAnchor = focal / (camZ - 26);
+          const ax = cxScreen + (22 * cosY) * scAnchor;
+          const ay = cyScreen + (76 - camTargetY) * scAnchor;
+          const swing = Math.sin(t * 1.45) * 6;
+          const tx = ax + 36 + swing;
+          const ty = ay + 48;
+
+          ctx.save();
+          ctx.globalAlpha = tagAlpha;
+          ctx.strokeStyle = 'rgba(235, 226, 228, 0.65)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 2.5]);
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(tx - 24, ty - 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.translate(tx, ty);
+          ctx.rotate(-0.08 + Math.sin(t * 1.45) * 0.05);
+          const tw = Math.max(60, state.tagText.length * 7 + 20);
+          const th = 22;
+          ctx.fillStyle = 'rgba(18, 14, 18, 0.92)';
+          ctx.strokeStyle = 'rgba(235, 220, 228, 0.45)';
+          ctx.beginPath();
+          ctx.roundRect(-tw * 0.5, -th * 0.5, tw, th, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(235, 220, 228, 0.85)';
+          ctx.beginPath();
+          ctx.arc(-tw * 0.5 + 7, 0, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255, 240, 246, 0.95)';
+          ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(state.tagText, 4, 0.5);
+          ctx.restore();
+        }
+
+        // Floating petals
+        ctx.fillStyle = theme.petalHex;
+        for (let i = 0; i < PETAL_N; i++) {
+          const pt = petals[i];
+          const pyLoop = ((pt.y + t * pt.vy + 220) % 440) - 220;
+          const pxWave = pt.x + Math.sin(t * 0.9 + pt.phase) * 24;
+          const dz = 420 - pt.z;
+          if (dz < 40) continue;
+          const sc = (Math.min(vw, vh) * 0.95) / dz;
+          const sx = cxScreen + pxWave * sc;
+          const sy = vh * 0.48 + pyLoop * sc;
+          const sz = pt.size * sc;
+
+          ctx.save();
+          ctx.globalAlpha = 0.65;
+          ctx.translate(sx, sy);
+          ctx.rotate(pt.rot + t * pt.vRot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, sz * 1.1, sz * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(renderFrame);
+      }
+
+      requestAnimationFrame(renderFrame);
+    })();
+  </script>
+</body>
+</html>
